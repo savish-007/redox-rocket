@@ -1,0 +1,2864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Redox Rocket: Launch</title>
+  <style>
+    :root {
+      --bg-deep: #070e24;
+      --bg-panel: #132352;
+      --bg-panel-2: #1b3170;
+      --border: #3654a3;
+      --ink: #eef2ff;
+      --muted: #a9b8e6;
+      --fire: #ff8a3d;
+      --gold: #ffd166;
+      --cyan: #4cc9f0;
+      --bad: #ff5a64;
+      --good: #62e0a0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font: 16px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      min-height: 100vh;
+      background:
+        radial-gradient(1.5px 1.5px at 20px 30px, #fffa, transparent),
+        radial-gradient(1px 1px at 120px 110px, #fff8, transparent),
+        radial-gradient(1.5px 1.5px at 190px 60px, #cfe3ffb0, transparent),
+        linear-gradient(#09122e, #15296a);
+      background-size: 230px 160px, 230px 160px, 230px 160px, 100% 100%;
+      background-attachment: fixed;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    sub,
+    sup {
+      font-size: 0.7em;
+      line-height: 0;
+    }
+
+    .formula {
+      font-family: Cambria, "Times New Roman", Georgia, serif;
+    }
+
+    .mut {
+      color: var(--muted);
+    }
+
+    /* ==================== Top Command Header ==================== */
+    .cmd {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: rgba(9, 18, 46, 0.94);
+      backdrop-filter: blur(6px);
+      border-bottom: 2px solid var(--border);
+      padding: 8px 14px;
+    }
+
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      max-width: 1060px;
+      margin: 0 auto 6px;
+    }
+
+    .cmd-row .spacer {
+      flex: 1;
+    }
+
+    .level-pill {
+      background: rgba(76, 201, 240, 0.14);
+      border: 1px solid rgba(76, 201, 240, 0.45);
+      color: var(--cyan);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .score-box {
+      position: relative;
+      font-weight: 600;
+    }
+
+    .score-pop {
+      position: absolute;
+      left: 50%;
+      top: -6px;
+      transform: translateX(-50%);
+      font-weight: 800;
+      pointer-events: none;
+      animation: floatUp 0.9s forwards;
+    }
+
+    .score-pop.up { color: var(--good); }
+    .score-pop.down { color: var(--bad); }
+
+    .timer-box {
+      font-size: 1.35rem;
+      font-weight: 800;
+      padding: 2px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--bg-panel);
+      min-width: 74px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-box.low {
+      color: var(--bad);
+      border-color: var(--bad);
+      animation: timerPulse 0.9s infinite;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-panel);
+      font-weight: 700;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+    }
+
+    .progress-track {
+      max-width: 1060px;
+      margin: 0 auto;
+      height: 18px;
+      border-radius: 999px;
+      background: #09122e;
+      border: 2px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #fuelBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--fire), var(--gold), var(--good));
+      transition: width 0.5s ease;
+    }
+
+    .progress-track em {
+      position: absolute;
+      inset: 0;
+      font: 700 11px/14px system-ui, sans-serif;
+      text-align: center;
+      font-style: normal;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    /* ==================== Full-Screen Arena (Rocket + Centered Questions) ==================== */
+    .arena {
+      position: relative;
+      min-height: calc(100vh - 76px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 18px 28px;
+      overflow: hidden;
+    }
+
+    #scene {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    #planet {
+      --p1: #e0603a;
+      --p2: #7a2a1a;
+      --ring: transparent;
+      position: absolute;
+      left: 50%;
+      top: 80%;
+      width: 170%;
+      aspect-ratio: 1;
+      translate: -50% 0;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 22%, rgba(0, 0, 0, 0.22) 0 5%, transparent 6%),
+        radial-gradient(circle at 66% 14%, rgba(0, 0, 0, 0.2) 0 3%, transparent 4%),
+        radial-gradient(circle at 48% 10%, rgba(255, 255, 255, 0.14) 0 2%, transparent 3%),
+        radial-gradient(circle at 50% 8%, var(--p1), var(--p2) 62%);
+      box-shadow: 0 -8px 65px var(--p1);
+      transition: background 0.6s ease, box-shadow 0.6s ease;
+    }
+
+    #planet.has-ring::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: -18px;
+      width: 68%;
+      height: 46px;
+      translate: -50% 0;
+      border-radius: 50%;
+      border: 6px solid rgba(173, 224, 255, 0.35);
+      pointer-events: none;
+    }
+
+    #planetMoon {
+      position: absolute;
+      left: 14%;
+      top: 14%;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 32%, #e2e8f0, #64748b);
+      box-shadow: 0 0 18px rgba(226, 232, 240, 0.25);
+      opacity: 0.85;
+    }
+
+    #planetName {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      z-index: 3;
+      font-weight: 700;
+      font-size: 0.95rem;
+      background: rgba(7, 14, 36, 0.72);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      text-shadow: 0 1px 4px #000;
+    }
+
+    /* Top-right Leaderboard */
+    #leaderboardCard {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 6;
+      width: 210px;
+      padding: 9px 12px;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: rgba(9, 18, 46, 0.9);
+      backdrop-filter: blur(4px);
+      font-size: 0.82rem;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }
+
+    #leaderboardCard .lb-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    #leaderboardList {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    #leaderboardList li {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 0;
+    }
+
+    #leaderboardList li span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #leaderboardList li.me {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    /* Rocket on Planet: centered on landing/launch, glides left while question is in the middle */
+    #rocketWrap {
+      position: absolute;
+      left: 50%;
+      bottom: calc(20% - 4px);
+      translate: -50% 0;
+      width: 58px;
+      height: 180px;
+      z-index: 4;
+      transition: left 0.55s ease;
+    }
+
+    .arena.has-question #rocketWrap {
+      left: 11%;
+    }
+
+    #rocketWrap.away {
+      transform: translateY(-130vh);
+    }
+
+    #rocketWrap.land {
+      animation: rocketLand 2s cubic-bezier(0.22, 0.8, 0.25, 1);
+    }
+
+    #rocketWrap.fly {
+      animation: rocketFly 1.5s ease-in forwards;
+    }
+
+    #rocketSvg {
+      width: 58px;
+      height: 180px;
+      overflow: visible;
+    }
+
+    #rocketFlame {
+      opacity: 0;
+      transform-origin: 30px 176px;
+    }
+
+    #rocketWrap.land #rocketFlame,
+    #rocketWrap.fly #rocketFlame {
+      opacity: 1;
+      animation: flameFlicker 0.14s infinite alternate;
+    }
+
+    #touchdownDust {
+      position: absolute;
+      left: 50%;
+      bottom: -4px;
+      width: 110px;
+      height: 20px;
+      translate: -50% 0;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 220, 180, 0.55), transparent 70%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #rocketWrap.land #touchdownDust {
+      animation: dustPuff 0.9s 1.3s ease-out;
+    }
+
+    #lowFuelBadge {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 8px);
+      translate: -50% 0;
+      white-space: nowrap;
+      background: var(--bad);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 5px 11px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(255, 90, 100, 0.55);
+      animation: timerPulse 1s infinite;
+    }
+
+    #lowFuelBadge::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 100%;
+      translate: -50% 0;
+      border: 6px solid transparent;
+      border-bottom-color: var(--bad);
+    }
+
+    #scientist {
+      position: absolute;
+      left: 29px;
+      top: 35px;
+      translate: -50% -50%;
+      font-size: 14px;
+      line-height: 1;
+      z-index: 4;
+      border-radius: 50%;
+      background: #15275a;
+      padding: 1px;
+    }
+
+    #scientist.abducted {
+      animation: scientistAbduct 2.2s ease-in-out;
+    }
+
+    #ufo {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 22px);
+      translate: -50% 0;
+      width: 102px;
+      height: 48px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .ufo-dome {
+      position: absolute;
+      left: 32px;
+      top: 0;
+      width: 38px;
+      height: 28px;
+      border-radius: 19px 19px 0 0;
+      background: rgba(159, 255, 208, 0.72);
+      text-align: center;
+      font-size: 18px;
+      line-height: 28px;
+    }
+
+    .ufo-disc {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 102px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(#dce3f7, #6c7fb8);
+      box-shadow: 0 0 18px var(--good);
+    }
+
+    #tractorBeam {
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 84px;
+      height: 94px;
+      translate: -50% 0;
+      background: linear-gradient(rgba(184, 255, 154, 0.82), transparent);
+      clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%);
+      opacity: 0;
+    }
+
+    #ufo.active {
+      animation: ufoSweep 2.2s ease-in-out forwards;
+    }
+
+    #ufo.active #tractorBeam {
+      animation: beamPulse 2.2s ease-in-out;
+    }
+
+    /* ==================== Question & 4-Stage Console (Centered Hero) ==================== */
+    #questionCard {
+      position: relative;
+      z-index: 10;
+      width: min(650px, 56vw);
+      margin: 0 auto;
+      background: rgba(19, 35, 82, 0.94);
+      backdrop-filter: blur(8px);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+    }
+
+    #questionCard.pop-in {
+      animation: cardPop 0.35s ease-out;
+    }
+
+    @media (max-width: 959px) {
+      .arena {
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: 0 0 26px;
+        min-height: auto;
+        overflow: visible;
+      }
+
+      #scene {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        height: 270px;
+        border-bottom: 2px solid var(--border);
+      }
+
+      #planet {
+        top: 78%;
+      }
+
+      #rocketWrap,
+      .arena.has-question #rocketWrap {
+        left: 50%;
+        bottom: calc(22% - 4px);
+      }
+
+      #questionCard {
+        width: min(720px, 94vw);
+        margin: 14px auto 0;
+      }
+    }
+
+    @media (max-width: 600px) {
+      #leaderboardCard {
+        width: 152px;
+        font-size: 0.74rem;
+        padding: 7px 9px;
+      }
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .step-pill {
+      text-align: center;
+      padding: 5px 6px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: rgba(9, 18, 46, 0.6);
+      color: var(--muted);
+    }
+
+    .step-pill.current {
+      border-color: var(--cyan);
+      color: #fff;
+      background: rgba(76, 201, 240, 0.18);
+    }
+
+    .step-pill.done {
+      border-color: var(--good);
+      color: var(--good);
+      background: rgba(98, 224, 160, 0.12);
+    }
+
+    #stageHeading {
+      margin: 0 0 6px;
+      font-size: 1.08rem;
+      color: var(--gold);
+    }
+
+    .equation-box {
+      margin: 6px 0 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(7, 14, 36, 0.72);
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: clamp(1.15rem, 3.6vw, 1.85rem);
+    }
+
+    .q-blank {
+      display: inline-block;
+      min-width: 2.4em;
+      padding: 0 8px;
+      border: 2px dashed var(--fire);
+      border-radius: 8px;
+      color: var(--fire);
+    }
+
+    .arrow {
+      color: var(--cyan);
+      margin: 0 4px;
+    }
+
+    /* Stage 1: Animated Fuel Canisters */
+    .canisters-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .canisters-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .canister {
+      --can-color: #4cc9f0;
+      position: relative;
+      overflow: hidden;
+      min-height: 92px;
+      padding: 16px 14px 10px;
+      border: 3px solid #9fb3ee;
+      border-radius: 26px 26px 32px 32px;
+      background: linear-gradient(180deg, #0c1738 0%, #0c1738 30%, var(--can-color) 32%);
+      color: #fff;
+      text-shadow: 0 1px 4px #000;
+      font-size: 1.2rem;
+      font-weight: 700;
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Canister metallic cap & nozzle */
+    .canister::after {
+      content: "FUEL CELL";
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      translate: -50% 0;
+      font: 700 9px/1 system-ui, sans-serif;
+      letter-spacing: 0.12em;
+      color: #cbd5e1;
+      background: #233875;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid #6b85cf;
+    }
+
+    /* Rising effervescent bubbles inside canister */
+    .canister::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 18% 82%, #fffa 4px, transparent 5px),
+        radial-gradient(circle at 72% 88%, #fff9 3px, transparent 4px),
+        radial-gradient(circle at 46% 72%, #fff8 5px, transparent 6px),
+        radial-gradient(circle at 86% 68%, #fff7 3px, transparent 4px);
+      background-size: 70px 44px;
+      animation: bubblesRise 2.2s linear infinite;
+      pointer-events: none;
+    }
+
+    .canister .can-label {
+      position: relative;
+      z-index: 2;
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: rgba(7, 14, 36, 0.55);
+    }
+
+    .canister:hover:not(:disabled) {
+      transform: translateY(-4px) rotate(-1deg);
+      box-shadow: 0 0 24px var(--can-color);
+      border-color: #fff;
+    }
+
+    .canister.good {
+      background: var(--can-color);
+      border-color: var(--good);
+      animation: canisterSurge 0.8s ease-out;
+      box-shadow: 0 0 28px rgba(98, 224, 160, 0.7);
+    }
+
+    .canister.bad {
+      opacity: 0.42;
+      filter: grayscale(0.85);
+      border-color: var(--bad);
+    }
+
+    /* Stage 2: Chemical Jars + Pouring Reaction Chambers */
+    .jar-bank {
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      min-height: 118px;
+      margin-bottom: 12px;
+      padding-top: 16px;
+    }
+
+    .chem-jar {
+      --jar-color: #4cc9f0;
+      position: relative;
+      width: 98px;
+      height: 104px;
+      padding: 36px 4px 0;
+      border: 3px solid #cfe0ff;
+      border-radius: 10px 10px 30px 30px;
+      background: linear-gradient(180deg, rgba(13, 26, 64, 0.28) 38%, var(--jar-color) 40%);
+      color: #fff;
+      text-shadow: 0 1px 4px #000;
+      font-size: 1.15rem;
+      font-weight: 700;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    /* Glass bottle neck & rim */
+    .chem-jar::before {
+      content: "";
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: -15px;
+      height: 13px;
+      border: 3px solid #cfe0ff;
+      border-bottom: 0;
+      border-radius: 5px 5px 0 0;
+      background: rgba(207, 224, 255, 0.12);
+    }
+
+    .chem-jar:hover:not(:disabled) {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 18px rgba(76, 201, 240, 0.35);
+    }
+
+    .chem-jar.selected {
+      outline: 3px solid var(--fire);
+      box-shadow: 0 0 18px rgba(255, 138, 61, 0.65);
+    }
+
+    .chem-jar.placed {
+      width: 72px;
+      height: 78px;
+      padding-top: 25px;
+      font-size: 0.92rem;
+      cursor: default;
+    }
+
+    .chem-jar.pouring {
+      animation: jarPour 0.95s forwards;
+    }
+
+    .chem-jar.dragging {
+      position: fixed;
+      z-index: 65;
+      pointer-events: none;
+      transform: translate(-50%, -50%) rotate(-10deg) scale(1.06);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6);
+    }
+
+    .zones-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .drop-zone {
+      position: relative;
+      overflow: hidden;
+      min-height: 132px;
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+      background: rgba(9, 18, 46, 0.45);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .drop-zone h3 {
+      margin: 0;
+      font-size: 1.02rem;
+    }
+
+    .drop-zone small {
+      display: block;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .zone-body {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      padding-top: 12px;
+    }
+
+    .drop-zone.hot {
+      border-color: var(--fire);
+      background: rgba(255, 138, 61, 0.16);
+    }
+
+    .drop-zone.filled::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: var(--zone-liquid, var(--cyan));
+      opacity: 0.5;
+      animation: liquidRise 1.1s 0.35s forwards;
+    }
+
+    .drop-zone.electrons-done {
+      border-color: var(--good);
+      border-style: solid;
+      box-shadow: inset 0 0 22px rgba(98, 224, 160, 0.25);
+    }
+
+    /* Stage 3 & 4 Controls */
+    .stage-panel {
+      margin-top: 10px;
+    }
+
+    .big-btn {
+      width: 100%;
+      padding: 14px 18px;
+      border: 0;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 1.12rem;
+      color: #070e24;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .big-btn:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .big-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, #4cc9f0, #38bdf8);
+    }
+
+    .btn-fire {
+      background: linear-gradient(135deg, #ff9f43, #ff6b35);
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+    }
+
+    .electron-readout {
+      margin: 10px 0 0;
+      text-align: center;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    /* Travelling Electron */
+    .electron {
+      position: fixed;
+      z-index: 60;
+      width: 34px;
+      height: 34px;
+      margin: -17px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, var(--cyan));
+      color: #070e24;
+      font: 800 13px/34px system-ui, sans-serif;
+      text-align: center;
+      box-shadow: 0 0 18px 6px rgba(76, 201, 240, 0.72);
+      transition: left 1s ease-in-out, top 1s ease-in-out;
+      pointer-events: none;
+    }
+
+    /* Chemical Blast Effect */
+    .blast {
+      position: fixed;
+      z-index: 95;
+      font-size: 68px;
+      translate: -50% -50%;
+      pointer-events: none;
+      animation: blastPop 0.75s forwards;
+      filter: drop-shadow(0 0 22px var(--fire));
+    }
+
+    .blast-ring {
+      position: fixed;
+      z-index: 94;
+      width: 26px;
+      height: 26px;
+      margin: -13px;
+      border-radius: 50%;
+      border: 4px solid var(--fire);
+      pointer-events: none;
+      animation: ringExpand 0.65s ease-out forwards;
+    }
+
+    .shake {
+      animation: shakeAnim 0.45s;
+    }
+
+    /* Coach Feedback Bar */
+    .coach {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(9, 18, 46, 0.75);
+      border-left: 6px solid var(--cyan);
+      min-height: 3.4em;
+    }
+
+    .coach.good { border-left-color: var(--good); }
+    .coach.bad { border-left-color: var(--bad); }
+
+    /* Clue Section inside Question Card */
+    .clue-section {
+      margin: -4px 0 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 209, 102, 0.08);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+    }
+
+    .clue-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+
+    .clue-label {
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .clue-toggle {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 209, 102, 0.55);
+      background: rgba(255, 209, 102, 0.14);
+      color: var(--gold);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .clue-toggle:hover {
+      background: rgba(255, 209, 102, 0.25);
+    }
+
+    .clue-body {
+      margin: 8px 0 0;
+      padding-top: 7px;
+      border-top: 1px dashed rgba(255, 209, 102, 0.3);
+      font-size: 0.88rem;
+      color: #fef3c7;
+    }
+
+    /* Post-round Reaction Breakdown Grid */
+    .learn-eq {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(7, 14, 36, 0.82);
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: 1.35rem;
+    }
+
+    .learn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+
+    @media (max-width: 560px) {
+      .learn-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .learn-card {
+      background: rgba(7, 14, 36, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+    }
+
+    .learn-card span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .learn-note {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(76, 201, 240, 0.1);
+      border-left: 4px solid var(--cyan);
+      font-size: 0.92rem;
+    }
+
+    /* ==================== Overlays & Front 3D Dashboard ==================== */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 85;
+      background: rgba(5, 11, 30, 0.84);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      overflow: auto;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-panel);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+    }
+
+    .sheet h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+    }
+
+    .sheet li {
+      margin: 5px 0;
+    }
+
+    .name-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #09122e;
+      color: #fff;
+      font: inherit;
+    }
+
+    #dash {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 118%, rgba(255, 138, 61, 0.34), transparent 55%),
+        radial-gradient(1.5px 1.5px at 20px 30px, #fffa, transparent),
+        radial-gradient(1px 1px at 120px 110px, #fff8, transparent),
+        linear-gradient(#050b1e, #15296a);
+      background-size: 100% 100%, 230px 160px, 230px 160px, 100% 100%;
+    }
+
+    #dash.out {
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .dash-logo {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 46%;
+      transform: translateY(-50%);
+      text-align: center;
+      font: 900 clamp(3rem, 11vw, 10rem)/0.95 Impact, "Arial Black", system-ui, sans-serif;
+      letter-spacing: 0.02em;
+      color: #15275a;
+      -webkit-text-stroke: 2px #3d5cb0;
+      text-shadow: 0 0 40px rgba(76, 201, 240, 0.25);
+      pointer-events: none;
+    }
+
+    .br {
+      display: none;
+    }
+
+    .tr {
+      height: 0.85em;
+      width: 0.4em;
+      vertical-align: -0.04em;
+      fill: #15275a;
+      stroke: #3d5cb0;
+      stroke-width: 2.5;
+      overflow: visible;
+    }
+
+    @media (max-width: 700px) {
+      .br { display: block; }
+      .dash-logo { font-size: 22vw; }
+    }
+
+    #dashCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #welcomeBar {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      translate: -50% 0;
+      text-align: center;
+      z-index: 3;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #welcomeBar h1 {
+      margin: 2px 0;
+      font-size: clamp(1.4rem, 4vw, 2.2rem);
+    }
+
+    #welcomeBar p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    #exhaustHint {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      z-index: 3;
+      max-width: 48vw;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    #dashLaunchBtn {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 3;
+      width: auto;
+      padding: 14px 36px;
+    }
+
+    /* ==================== Keyframes ==================== */
+    @keyframes timerPulse {
+      50% { box-shadow: 0 0 0 9px rgba(255, 90, 100, 0); background: rgba(255, 90, 100, 0.25); }
+    }
+
+    @keyframes floatUp {
+      to { transform: translate(-50%, -24px); opacity: 0; }
+    }
+
+    @keyframes shakeAnim {
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
+    }
+
+    @keyframes flameFlicker {
+      to { transform: scaleY(1.22); }
+    }
+
+    @keyframes rocketLand {
+      from { transform: translateY(-120vh); }
+      to { transform: none; }
+    }
+
+    @keyframes rocketFly {
+      to { transform: translateY(-130vh); }
+    }
+
+    @keyframes dustPuff {
+      0% { opacity: 0; transform: scale(0.4); }
+      40% { opacity: 0.9; transform: scale(1.1); }
+      100% { opacity: 0; transform: scale(1.6); }
+    }
+
+    @keyframes ufoSweep {
+      0% { transform: translateX(75vw); }
+      18%, 82% { transform: none; }
+      100% { transform: translateX(-75vw); }
+    }
+
+    @keyframes beamPulse {
+      0%, 18% { opacity: 0; }
+      24%, 44% { opacity: 0.9; }
+      48%, 54% { opacity: 0; }
+      58%, 78% { opacity: 0.9; }
+      82%, 100% { opacity: 0; }
+    }
+
+    @keyframes scientistAbduct {
+      0%, 22% { transform: none; opacity: 1; }
+      42% { transform: translateY(-82px); opacity: 1; }
+      44%, 56% { transform: translateY(-82px); opacity: 0; }
+      58% { transform: translateY(-82px); opacity: 1; }
+      78%, 100% { transform: none; opacity: 1; }
+    }
+
+    @keyframes cardPop {
+      from { transform: translateY(36px); opacity: 0; }
+    }
+
+    @keyframes bubblesRise {
+      to { background-position: 0 -44px; }
+    }
+
+    @keyframes canisterSurge {
+      50% { transform: scale(1.06); }
+    }
+
+    @keyframes jarPour {
+      0% { transform: none; }
+      42% { transform: rotate(-105deg) translateY(-8px); }
+      100% { transform: rotate(-22deg); }
+    }
+
+    @keyframes liquidRise {
+      to { height: 58%; }
+    }
+
+    @keyframes blastPop {
+      from { transform: scale(0.2); opacity: 1; }
+      to { transform: scale(2.5); opacity: 0; }
+    }
+
+    @keyframes ringExpand {
+      from { transform: scale(1); opacity: 0.95; }
+      to { transform: scale(6.5); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Command Header -->
+  <header class="cmd">
+    <div class="cmd-row">
+      <span id="levelBadge" class="level-pill">Level 1</span>
+      <span id="missionSubtitle" class="mut"></span>
+      <span class="spacer"></span>
+      <span class="score-box">Score <b id="scoreVal">0</b></span>
+      <span id="timerBox" class="timer-box"><span id="timeLeft">60</span>s</span>
+      <button id="btnSound" class="icon-btn" type="button" title="Toggle Music & Sound Effects" aria-label="Toggle sound" aria-pressed="true">🔊</button>
+      <button id="btnHelp" class="icon-btn" type="button" title="Redox Reference" aria-label="Open reference">?</button>
+      <button id="btnRestart" class="icon-btn" type="button" title="Restart Game" aria-label="Restart">↻</button>
+    </div>
+    <div class="progress-track">
+      <div id="fuelBar"></div>
+      <em id="fuelText">0% fuel</em>
+    </div>
+  </header>
+
+  <div id="arena" class="arena">
+  <!-- Planet & Rocket Scene -->
+  <section id="scene">
+    <div id="planetMoon" hidden></div>
+    <div id="leaderboardCard" aria-label="Top Student Leaderboard">
+      <div class="lb-title">
+        <span>🏆 Leaderboard</span>
+      </div>
+      <ol id="leaderboardList"></ol>
+    </div>
+
+    <div id="planet"></div>
+    <div id="planetName"></div>
+
+    <div id="rocketWrap" class="away">
+      <div id="lowFuelBadge">⚠ Low on fuel!</div>
+      <div id="scientist" title="Rocket Scientist">🧑‍🔬</div>
+      <div id="ufo" hidden>
+        <div class="ufo-dome">👾</div>
+        <div class="ufo-disc"></div>
+        <div id="tractorBeam"></div>
+      </div>
+      <div id="touchdownDust"></div>
+
+      <!-- Falcon-9 style launch vehicle matching the 3D front rocket -->
+      <svg id="rocketSvg" viewBox="0 0 60 200" aria-label="Rocket with scientist inside">
+        <defs>
+          <clipPath id="tankClip">
+            <rect x="22" y="70" width="16" height="70" rx="6" />
+          </clipPath>
+        </defs>
+        <g id="rocketFlame">
+          <path d="M22 176Q30 230 38 176Z" fill="#ffb347" />
+          <path d="M26 176Q30 208 34 176Z" fill="#fff3c4" />
+        </g>
+        <path d="M30 2C36 20 38 34 38 48V176H22V48C22 34 24 20 30 2Z" fill="#f2f4fa" stroke="#8d97b3" />
+        <rect x="22" y="56" width="16" height="10" fill="#1a1d26" />
+        <rect x="22" y="148" width="16" height="22" fill="#1a1d26" />
+        <circle cx="30" cy="40" r="6" fill="#15275a" stroke="#4cc9f0" stroke-width="2" />
+        <rect x="22" y="70" width="16" height="70" rx="6" fill="#15275a" />
+        <g clip-path="url(#tankClip)">
+          <rect id="fuelLevel" x="22" y="140" width="16" height="0" fill="#ff8a3d" />
+        </g>
+        <path d="M22 150L8 186L22 172ZM38 150L52 186L38 172Z" fill="#2b3144" />
+        <path d="M25 176H35L33 184H27Z" fill="#5b6275" />
+      </svg>
+    </div>
+  </section>
+
+  <!-- Sequential 4-Stage Mission Console -->
+  <main id="questionCard" hidden>
+    <div class="stepper" aria-label="Mission stages">
+      <div class="step-pill" data-step="1">1. Product</div>
+      <div class="step-pill" data-step="2">2. Oxidised / Reduced</div>
+      <div class="step-pill" data-step="3">3. Fire e⁻</div>
+      <div class="step-pill" data-step="4">4. Launch</div>
+    </div>
+
+    <h2 id="stageHeading"></h2>
+    <div id="equationBox" class="equation-box formula"></div>
+
+    <!-- Per-Question & Per-Stage Clue Section -->
+    <div id="clueSection" class="clue-section">
+      <div class="clue-bar">
+        <span class="clue-label">💡 Mission Clue</span>
+        <button id="clueToggle" class="clue-toggle" type="button" aria-expanded="false">Show Clue</button>
+      </div>
+      <p id="clueBody" class="clue-body" hidden></p>
+    </div>
+
+    <!-- Stage 1: Fuel Canister Picker -->
+    <section class="stage-panel" id="stage1">
+      <div id="canisters" class="canisters-grid"></div>
+    </section>
+
+    <!-- Stage 2: Chemical Jars -> Oxidised / Reduced Zones -->
+    <section class="stage-panel" id="stage2">
+      <div id="jarBank" class="jar-bank"></div>
+      <div class="zones-grid">
+        <div class="drop-zone" data-role="ox" tabindex="0" role="button" aria-label="Oxidised drop zone">
+          <h3>Oxidised <small>loses electrons (oxidation no. rises)</small></h3>
+          <div class="zone-body"></div>
+        </div>
+        <div class="drop-zone" data-role="rd" tabindex="0" role="button" aria-label="Reduced drop zone">
+          <h3>Reduced <small>gains electrons (oxidation no. falls)</small></h3>
+          <div class="zone-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage 3: Accurate Electron Transfer -->
+    <section class="stage-panel" id="stage3">
+      <button id="fireBtn" class="big-btn btn-cyan" type="button">⚡ Fire Electrons</button>
+      <p id="electronCounter" class="electron-readout"></p>
+    </section>
+
+    <!-- Stage 4: Launch Only -->
+    <section class="stage-panel" id="stage4">
+      <button id="launchBtn" class="big-btn btn-fire" type="button">🚀 Launch Rocket</button>
+    </section>
+
+    <div id="coachBox" class="coach" aria-live="polite"></div>
+  </main>
+  </div>
+
+  <!-- Modals (Start, Level Intro, Reference, Victory) -->
+  <div id="overlay" hidden></div>
+
+  <!-- Front 3D Inspection & Launch Dashboard -->
+  <div id="dash">
+    <div class="dash-logo" id="dashLogo" aria-hidden="true">
+      REDOX<br class="br" /> ROCKE<svg class="tr" viewBox="0 0 40 90">
+        <path d="M20 2C24 12 25 20 25 30V82H15V30C15 20 16 12 20 2ZM15 70L5 88L15 82ZM25 70L35 88L25 82Z" />
+      </svg>
+    </div>
+    <canvas id="dashCanvas" aria-label="3D rocket. Drag to rotate."></canvas>
+    <div id="welcomeBar">
+      <svg viewBox="0 0 40 40" width="34" height="34" fill="none" stroke="#4cc9f0" stroke-width="2">
+        <ellipse cx="20" cy="20" rx="17" ry="7" />
+        <ellipse cx="20" cy="20" rx="17" ry="7" transform="rotate(60 20 20)" />
+        <ellipse cx="20" cy="20" rx="17" ry="7" transform="rotate(120 20 20)" />
+        <circle cx="20" cy="20" r="3" fill="#ff8a3d" stroke="none" />
+      </svg>
+      <h1>Welcome, Scientist</h1>
+      <p>Drag the rocket to inspect it, then press Launch to fly to your first planet.</p>
+    </div>
+    <p id="exhaustHint">Exhaust formulas show real propellants &amp; combustion products: H₂, O₂, H₂O, CO₂, Al₂O₃ &amp; more.</p>
+    <button id="dashLaunchBtn" class="big-btn btn-fire" type="button">🚀 Launch</button>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ==================== Structured 15-Reaction Dataset ==================== */
+      // Each mission: reactants, products, oxidised, reduced, oxChange, redChange, wrongProducts[3], electronsTransferred
+      // Note: Level 3 #3 uses balanced 5Fe^2+ (charge +17 on both sides; brief's 2Fe^2+ does not balance charge).
+      const REACTIONS = [
+        // Level 1: Everyday & Synthesis/Displacement Reactions
+        {
+          r: '2H2 + O2', p: '2H2O', ox: 'H2', rd: 'O2', oxCh: ['H', '0', '+1'], rdCh: ['O', '0', '−2'],
+          wrong: ['H2O2', '2HO', 'H3O^+'], e: 4,
+          c1: 'Count atoms: 4 H atoms and 2 O atoms combine to form two neutral water molecules.',
+          c2: 'Free elements (H₂, O₂) start at 0. In H₂O, H is +1 and O is −2.',
+          c3: 'Each H₂ loses 2 e⁻ (2 × 2 = 4 e⁻), and O₂ gains 4 e⁻.',
+          explain: 'Hydrogen burns in oxygen to form water. Each H atom goes from 0 to +1 (oxidised), while each O atom goes from 0 to −2 (reduced), transferring 4 electrons total.'
+        },
+        {
+          r: '2Na + Cl2', p: '2NaCl', ox: 'Na', rd: 'Cl2', oxCh: ['Na', '0', '+1'], rdCh: ['Cl', '0', '−1'],
+          wrong: ['NaCl2', 'Na2Cl', '2Na2Cl'], e: 2,
+          c1: '2 Na atoms and 2 Cl atoms form 2 formula units of sodium chloride (Na⁺Cl⁻).',
+          c2: 'Group 1 metal Na oxidises to +1 in salts; halogen Cl₂ reduces to −1.',
+          c3: 'Each of the 2 Na atoms loses 1 e⁻ (2 e⁻ total) to Cl₂.',
+          explain: 'Sodium reacts vigorously with chlorine gas to form ionic NaCl. Two Na atoms are oxidised (0 → +1), donating 2 electrons total to Cl₂ (0 → −1).'
+        },
+        {
+          r: 'Zn + CuSO4', p: 'ZnSO4 + Cu', ox: 'Zn', rd: 'Cu^2+', oxCh: ['Zn', '0', '+2'], rdCh: ['Cu', '+2', '0'],
+          wrong: ['Zn2SO4 + Cu', 'ZnSO3 + CuO', 'ZnCuSO4'], e: 2,
+          c1: 'Zinc is more reactive than copper, displacing Cu while SO₄²⁻ stays intact.',
+          c2: 'SO₄²⁻ is a spectator ion. Compare solid Zn (0) with aqueous Cu²⁺ (+2).',
+          c3: 'Zn goes from 0 to +2, donating 2 electrons to one Cu²⁺ ion.',
+          explain: 'In this single-displacement reaction, metallic zinc (0 → +2) reduces blue Cu²⁺ ions (+2 → 0) into solid copper metal via a 2-electron transfer.'
+        },
+        {
+          r: 'Fe + CuSO4', p: 'FeSO4 + Cu', ox: 'Fe', rd: 'Cu^2+', oxCh: ['Fe', '0', '+2'], rdCh: ['Cu', '+2', '0'],
+          wrong: ['Fe2(SO4)3 + Cu', 'FeSO3 + CuO', 'FeCuSO4'], e: 2,
+          c1: 'Iron displaces copper as iron(II) sulfate (Fe²⁺ paired 1:1 with SO₄²⁻).',
+          c2: 'Solid Fe starts at 0 and becomes Fe²⁺ (+2) in FeSO₄; Cu²⁺ returns to Cu (0).',
+          c3: 'One Fe atom loses 2 e⁻ to become Fe²⁺, and one Cu²⁺ ion gains those 2 e⁻.',
+          explain: 'Iron dipped in CuSO₄ gets coated with copper: Fe is oxidised (0 → +2) while Cu²⁺ is reduced (+2 → 0), exchanging 2 electrons.'
+        },
+        {
+          r: '2Mg + O2', p: '2MgO', ox: 'Mg', rd: 'O2', oxCh: ['Mg', '0', '+2'], rdCh: ['O', '0', '−2'],
+          wrong: ['2MgO2', 'Mg2O', '2Mg2O'], e: 4,
+          c1: 'Group 2 Mg forms Mg²⁺ and O forms O²⁻, giving a 1:1 MgO lattice (2 units).',
+          c2: 'Mg goes from 0 to +2; O₂ goes from 0 to −2 in MgO.',
+          c3: 'Two Mg atoms each lose 2 e⁻, so 2 × 2 = 4 electrons transfer to O₂.',
+          explain: 'Burning magnesium in air oxidises two Mg atoms (0 → +2) and reduces O₂ (0 → −2) into white magnesium oxide, transferring 4 electrons.'
+        },
+
+        // Level 2: Thermite, Displacement & Ionic Reactions
+        {
+          r: '2Al + Fe2O3', p: '2Fe + Al2O3', ox: 'Al', rd: 'Fe^3+', oxCh: ['Al', '0', '+3'], rdCh: ['Fe', '+3', '0'],
+          wrong: ['2FeO + Al2O3', 'Fe + Al2O3', '2Fe + AlO'], e: 6,
+          c1: 'Thermite reaction: Al displaces Fe from iron(III) oxide to form Al₂O₃ and 2 Fe.',
+          c2: 'Al starts at 0 and becomes +3 in Al₂O₃; Fe³⁺ in Fe₂O₃ becomes metallic Fe (0).',
+          c3: 'Two Al atoms each lose 3 e⁻ (2 × 3 = 6 e⁻ total) to reduce two Fe³⁺ ions.',
+          explain: 'In the exothermic thermite reaction, aluminium (0 → +3) reduces iron(III) oxide (+3 → 0) to molten iron, transferring 6 electrons.'
+        },
+        {
+          r: 'Cu + 2AgNO3', p: 'Cu(NO3)2 + 2Ag', ox: 'Cu', rd: 'Ag^+', oxCh: ['Cu', '0', '+2'], rdCh: ['Ag', '+1', '0'],
+          wrong: ['CuNO3 + Ag', 'Cu(NO3)2 + Ag2', 'Cu2NO3 + 2Ag'], e: 2,
+          c1: 'Copper forms Cu²⁺, which pairs with two NO₃⁻ ions: Cu(NO₃)₂ plus 2 Ag.',
+          c2: 'NO₃⁻ is unchanged. Solid Cu (0) rises to +2; Ag⁺ (+1) drops to metallic Ag (0).',
+          c3: 'One Cu atom loses 2 e⁻, and two Ag⁺ ions each gain 1 e⁻ (2 e⁻ total).',
+          explain: 'Copper displaces silver from AgNO₃ solution: Cu is oxidised (0 → +2) while two Ag⁺ ions are reduced (+1 → 0), transferring 2 electrons.'
+        },
+        {
+          r: 'Pb + CuSO4', p: 'PbSO4 + Cu', ox: 'Pb', rd: 'Cu^2+', oxCh: ['Pb', '0', '+2'], rdCh: ['Cu', '+2', '0'],
+          wrong: ['Pb(SO4)2 + Cu', 'PbO + CuSO3', 'PbCuSO4'], e: 2,
+          c1: 'Lead forms Pb²⁺ to pair 1:1 with SO₄²⁻, freeing solid copper.',
+          c2: 'Lead metal (0) oxidises to Pb²⁺ (+2); Cu²⁺ (+2) reduces to Cu (0).',
+          c3: 'One Pb atom transfers 2 e⁻ to one Cu²⁺ ion.',
+          explain: 'Lead displaces copper from CuSO₄: Pb is oxidised (0 → +2) and Cu²⁺ is reduced (+2 → 0), exchanging 2 electrons.'
+        },
+        {
+          r: '2Fe^2+ + Cl2', p: '2Fe^3+ + 2Cl^-', ox: 'Fe^2+', rd: 'Cl2', oxCh: ['Fe', '+2', '+3'], rdCh: ['Cl', '0', '−1'],
+          wrong: ['2Fe^3+ + Cl^-', '2Fe^+ + 2Cl^-', '2Fe^3+ + 2Cl^+'], e: 2,
+          c1: 'Total charge on the left is 2(+2) + 0 = +4. Check that the right side also sums to +4.',
+          c2: 'Fe²⁺ rises from +2 to +3; Cl₂ drops from 0 to −1 in Cl⁻.',
+          c3: 'Two Fe²⁺ ions each lose 1 e⁻ (2 e⁻ total), absorbed by one Cl₂ molecule.',
+          explain: 'Chlorine gas oxidises pale-green Fe²⁺ (+2 → +3) to yellow-brown Fe³⁺ while reducing to chloride ions (0 → −1) via 2 electrons.'
+        },
+        {
+          r: 'Zn + 2HCl', p: 'ZnCl2 + H2', ox: 'Zn', rd: 'H^+', oxCh: ['Zn', '0', '+2'], rdCh: ['H', '+1', '0'],
+          wrong: ['ZnCl + H2', 'ZnCl2 + 2H', 'ZnH2 + Cl2'], e: 2,
+          c1: 'Zinc forms ZnCl₂ (Zn²⁺ with two Cl⁻) and releases diatomic hydrogen gas H₂.',
+          c2: 'Cl⁻ stays −1. Zn (0) oxidises to +2; H⁺ (+1) in HCl reduces to H₂ (0).',
+          c3: 'One Zn atom loses 2 e⁻, pairing two H⁺ ions into one H₂ molecule.',
+          explain: 'Active metals react with dilute acids to evolve H₂ gas: Zn is oxidised (0 → +2) and two H⁺ ions are reduced (+1 → 0) with 2 electrons transferred.'
+        },
+
+        // Level 3: Strong Oxidising Agents & Acidic Media
+        {
+          r: '2Fe^3+ + Zn', p: '2Fe^2+ + Zn^2+', ox: 'Zn', rd: 'Fe^3+', oxCh: ['Zn', '0', '+2'], rdCh: ['Fe', '+3', '+2'],
+          wrong: ['2Fe + Zn^2+', '2Fe^2+ + Zn^+', '2Fe^+ + Zn^2+'], e: 2,
+          c1: 'Total charge on the left is 2(+3) = +6. Ensure total charge on the right is also +6.',
+          c2: 'Zn (0) rises to Zn²⁺ (+2); Fe³⁺ (+3) drops to Fe²⁺ (+2).',
+          c3: 'One Zn atom loses 2 e⁻, reducing two Fe³⁺ ions by 1 unit each.',
+          explain: 'Zinc reduces Fe³⁺ (+3 → +2) to Fe²⁺ while oxidising to Zn²⁺ (0 → +2), conserving +6 charge across a 2-electron transfer.'
+        },
+        {
+          r: 'MnO2 + 4HCl', p: 'MnCl2 + Cl2 + 2H2O', ox: 'Cl^-', rd: 'MnO2', oxCh: ['Cl', '−1', '0'], rdCh: ['Mn', '+4', '+2'],
+          wrong: ['MnCl2 + 2H2O', 'MnCl4 + 2H2O', 'MnO + 2Cl2 + H2O'], e: 2,
+          c1: 'Balance 1 Mn, 2 O, 4 H, 4 Cl: two Cl⁻ stay in MnCl₂ and two form Cl₂ gas.',
+          c2: 'Mn in MnO₂ is +4 and drops to +2 in MnCl₂; two Cl⁻ ions (−1) rise to Cl₂ (0).',
+          c3: 'Mn (+4 → +2) gains 2 e⁻ from two Cl⁻ ions (−1 → 0).',
+          explain: 'Manganese(IV) oxide oxidises hydrochloric acid to chlorine gas: Mn is reduced (+4 → +2) while two Cl⁻ ions are oxidised (−1 → 0), transferring 2 electrons.'
+        },
+        {
+          r: '5Fe^2+ + MnO4^- + 8H^+', p: '5Fe^3+ + Mn^2+ + 4H2O', ox: 'Fe^2+', rd: 'MnO4^-', oxCh: ['Fe', '+2', '+3'], rdCh: ['Mn', '+7', '+2'],
+          wrong: ['5Fe^3+ + MnO2 + 2H2O', '5Fe + Mn^2+ + 4H2O', '2Fe^3+ + Mn^2+ + 4H2O'], e: 5,
+          c1: 'Left charge is 5(+2) − 1 + 8(+1) = +17; right side needs 5 Fe³⁺, Mn²⁺ (+17), and 4 H₂O.',
+          c2: 'In MnO₄⁻, Mn is +7 (4 O = −8, net −1) and drops to +2; Fe²⁺ rises to +3.',
+          c3: 'Mn (+7 → +2) needs 5 e⁻, supplied by five Fe²⁺ ions (+2 → +3 each).',
+          explain: 'Permanganate (MnO₄⁻) is a strong acidic oxidising agent: Mn drops from +7 to +2 by taking 5 electrons from five Fe²⁺ ions (+2 → +3).'
+        },
+        {
+          r: 'Cr2O7^2- + 6Fe^2+ + 14H^+', p: '2Cr^3+ + 6Fe^3+ + 7H2O', ox: 'Fe^2+', rd: 'Cr2O7^2-', oxCh: ['Fe', '+2', '+3'], rdCh: ['Cr', '+6', '+3'],
+          wrong: ['2Cr^2+ + 6Fe^3+ + 7H2O', '2Cr^3+ + 6Fe + 7H2O', '2CrO2 + 6Fe^3+ + 7H2O'], e: 6,
+          c1: 'Left charge is −2 + 6(+2) + 14 = +24. Both Cr atoms form Cr³⁺, and 7 O atoms form 7 H₂O.',
+          c2: 'In Cr₂O₇²⁻, each Cr is +6 (2(+6) + 7(−2) = −2) and reduces to +3; Fe²⁺ oxidises to +3.',
+          c3: 'Two Cr (+6 → +3) atoms gain 3 e⁻ each (6 e⁻ total) from six Fe²⁺ ions.',
+          explain: 'Orange dichromate (Cr₂O₇²⁻) is reduced to green Cr³⁺ (+6 → +3 for 2 Cr atoms = 6 e⁻), oxidising six Fe²⁺ ions to Fe³⁺ in acid.'
+        },
+        {
+          r: 'Pb + PbO2 + 2H2SO4', p: '2PbSO4 + 2H2O', ox: 'Pb', rd: 'PbO2', oxCh: ['Pb', '0', '+2'], rdCh: ['Pb', '+4', '+2'],
+          wrong: ['2PbSO4 + 2H2', 'PbSO4 + 2H2O', '2PbSO3 + 2H2O'], e: 2,
+          c1: 'Lead-acid battery discharge: both Pb (0) and PbO₂ (+4) meet at PbSO₄ (+2).',
+          c2: 'Pb starts at 0 and rises to +2; Pb in PbO₂ starts at +4 and falls to +2.',
+          c3: 'Pb (0 → +2) loses 2 e⁻ directly to Pb in PbO₂ (+4 → +2).',
+          explain: 'This is the discharge reaction of a lead-acid battery! Metallic Pb (0 → +2) is oxidised while PbO₂ (+4 → +2) is reduced, both forming PbSO₄ via 2 electrons.'
+        }
+      ];
+
+      const LEVEL_NAMES = [
+        'Everyday & Metal Reactions',
+        'Displacement & Ionic Redox',
+        'Oxidising Agents in Acid'
+      ];
+
+      const PLANETS = [
+        { p1: '#e0603a', p2: '#7a2a1a', name: 'Planet Ferrox (Level 1)', ring: false, moon: false },
+        { p1: '#6fb7ff', p2: '#1d3f8c', name: 'Planet Glacia (Level 2)', ring: true, moon: false },
+        { p1: '#7ee0a0', p2: '#1d6a4a', name: 'Planet Verdis (Level 3)', ring: false, moon: true }
+      ];
+
+      const CANISTER_COLORS = ['#ff5a64', '#ffd166', '#62e0a0', '#4cc9f0'];
+      const LB_KEY = 'rr_leaderboard_v1';
+      const NAME_KEY = 'rr_player_name';
+
+      /* ==================== DOM Helpers & State ==================== */
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => [...document.querySelectorAll(sel)];
+
+      /* ==================== Offline Space Music & SFX (Web Audio API) ==================== */
+      const AudioFX = (() => {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let ctx = null;
+        let master = null;
+        let musicGain = null;
+        let sfxGain = null;
+        let noiseBuf = null;
+        let musicTimer = null;
+        let barIdx = 0;
+        let enabled = true;
+
+        // 4-bar atmospheric space synth progression (Cm9 -> Abmaj7 -> Fm9 -> G7sus4)
+        const CHORDS = [
+          [130.81, 155.56, 196.0, 233.08, 293.66],
+          [103.83, 155.56, 196.0, 246.94, 311.13],
+          [87.31, 130.81, 174.61, 207.65, 261.63],
+          [98.0, 146.83, 196.0, 261.63, 349.23]
+        ];
+
+        function ensureContext() {
+          if (!AudioCtx) return false;
+          if (!ctx) {
+            ctx = new AudioCtx();
+            master = ctx.createGain();
+            master.gain.value = enabled ? 0.5 : 0;
+            master.connect(ctx.destination);
+
+            musicGain = ctx.createGain();
+            musicGain.gain.value = 0.24;
+            musicGain.connect(master);
+
+            sfxGain = ctx.createGain();
+            sfxGain.gain.value = 0.72;
+            sfxGain.connect(master);
+
+            const len = ctx.sampleRate * 2;
+            noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = noiseBuf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return true;
+        }
+
+        function scheduleMusicBar() {
+          if (!enabled || !ctx || ctx.state !== 'running') return;
+          const chord = CHORDS[barIdx % CHORDS.length];
+          barIdx++;
+          const now = ctx.currentTime;
+          const barDur = 2.2;
+
+          // Warm low-passed space pad
+          chord.slice(0, 3).forEach((freq) => {
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            filter.type = 'lowpass';
+            filter.frequency.value = 520;
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.09, now + 0.45);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + barDur);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(musicGain);
+            osc.start(now);
+            osc.stop(now + barDur + 0.05);
+          });
+
+          // Soft cosmic arpeggio notes
+          [0, 1, 2, 3, 4, 2].forEach((nIdx, step) => {
+            const t = now + step * (barDur / 6);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = chord[nIdx % chord.length] * 2;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(0.055, t + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+            osc.connect(gain);
+            gain.connect(musicGain);
+            osc.start(t);
+            osc.stop(t + 0.45);
+          });
+        }
+
+        function startMusic() {
+          if (!ensureContext()) return;
+          if (!musicTimer) {
+            scheduleMusicBar();
+            musicTimer = setInterval(scheduleMusicBar, 2150);
+          }
+        }
+
+        function unlock() {
+          if (ensureContext() && enabled) startMusic();
+        }
+
+        function toggle() {
+          enabled = !enabled;
+          if (enabled) unlock();
+          if (master && ctx) {
+            master.gain.setTargetAtTime(enabled ? 0.5 : 0, ctx.currentTime, 0.04);
+          }
+          return enabled;
+        }
+
+        function tone(freqStart, freqEnd, dur, type = 'sine', vol = 0.2, delay = 0) {
+          if (!enabled || !ensureContext()) return;
+          const t = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, t);
+          if (freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t + dur);
+          }
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(gain);
+          gain.connect(sfxGain);
+          osc.start(t);
+          osc.stop(t + dur + 0.03);
+        }
+
+        return {
+          unlock,
+          toggle,
+          isEnabled: () => enabled,
+          click: () => tone(520, 380, 0.06, 'sine', 0.14),
+          correct: () => {
+            tone(523.25, 523.25, 0.14, 'triangle', 0.22, 0);
+            tone(659.25, 659.25, 0.14, 'triangle', 0.22, 0.08);
+            tone(783.99, 783.99, 0.26, 'triangle', 0.24, 0.16);
+          },
+          pour: () => {
+            if (!enabled || !ensureContext() || !noiseBuf) return;
+            const t = ctx.currentTime;
+            const src = ctx.createBufferSource();
+            src.buffer = noiseBuf;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(700, t);
+            bp.frequency.exponentialRampToValueAtTime(1600, t + 0.45);
+            bp.Q.value = 2.5;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.22, t + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+            src.connect(bp);
+            bp.connect(gain);
+            gain.connect(sfxGain);
+            src.start(t);
+            src.stop(t + 0.55);
+            tone(360, 540, 0.1, 'sine', 0.14, 0.06);
+            tone(460, 680, 0.1, 'sine', 0.14, 0.18);
+          },
+          ufo: () => {
+            if (!enabled || !ensureContext()) return;
+            const t = ctx.currentTime;
+            const carrier = ctx.createOscillator();
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            const gain = ctx.createGain();
+            carrier.type = 'triangle';
+            carrier.frequency.setValueAtTime(480, t);
+            carrier.frequency.linearRampToValueAtTime(860, t + 0.7);
+            carrier.frequency.linearRampToValueAtTime(360, t + 1.4);
+            lfo.frequency.value = 9;
+            lfoGain.gain.value = 75;
+            lfo.connect(lfoGain);
+            lfoGain.connect(carrier.frequency);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.24, t + 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+            carrier.connect(gain);
+            gain.connect(sfxGain);
+            lfo.start(t);
+            carrier.start(t);
+            lfo.stop(t + 1.5);
+            carrier.stop(t + 1.5);
+          },
+          blast: () => {
+            if (!enabled || !ensureContext() || !noiseBuf) return;
+            const t = ctx.currentTime;
+            const src = ctx.createBufferSource();
+            src.buffer = noiseBuf;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(950, t);
+            lp.frequency.exponentialRampToValueAtTime(90, t + 0.55);
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.45, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+            src.connect(lp);
+            lp.connect(gain);
+            gain.connect(sfxGain);
+            src.start(t);
+            src.stop(t + 0.62);
+            tone(140, 36, 0.45, 'sawtooth', 0.3, 0);
+          },
+          electron: () => tone(760, 1420, 0.12, 'sine', 0.18),
+          launch: (dur = 1.6) => {
+            if (!enabled || !ensureContext() || !noiseBuf) return;
+            const t = ctx.currentTime;
+            const src = ctx.createBufferSource();
+            src.buffer = noiseBuf;
+            src.loop = true;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(180, t);
+            lp.frequency.exponentialRampToValueAtTime(920, t + dur * 0.45);
+            lp.frequency.exponentialRampToValueAtTime(240, t + dur);
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.38, t + 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            src.connect(lp);
+            lp.connect(gain);
+            gain.connect(sfxGain);
+            src.start(t);
+            src.stop(t + dur + 0.05);
+            tone(78, 52, dur * 0.85, 'sawtooth', 0.16, 0);
+          },
+          touchdown: () => {
+            tone(130, 55, 0.22, 'triangle', 0.25, 0);
+            tone(440, 587.33, 0.14, 'sine', 0.15, 0.05);
+          },
+          tickWarn: () => tone(880, 660, 0.09, 'square', 0.1, 0),
+          victory: () => {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              tone(f, f, i === 3 ? 0.45 : 0.16, 'triangle', 0.24, i * 0.1);
+            });
+          }
+        };
+      })();
+
+      ['pointerdown', 'keydown'].forEach((evName) => {
+        document.addEventListener(evName, () => AudioFX.unlock(), { once: true });
+      });
+
+      let state = { mode: 'idle' };
+      let timerId = null;
+      const timeouts = new Set();
+
+      function later(fn, ms) {
+        const id = setTimeout(() => {
+          timeouts.delete(id);
+          fn();
+        }, ms);
+        timeouts.add(id);
+        return id;
+      }
+
+      function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+        state.timerRunning = false;
+      }
+
+      function clearAllTimers() {
+        stopTimer();
+        timeouts.forEach(clearTimeout);
+        timeouts.clear();
+        $$('.electron').forEach((el) => el.remove());
+      }
+
+      function shuffle(list) {
+        const arr = [...list];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function shuffleChildren(container) {
+        const kids = [...container.children];
+        if (kids.length < 2) return;
+        let next = shuffle(kids);
+        let guard = 0;
+        while (next.every((el, idx) => el === kids[idx]) && guard < 6) {
+          next = shuffle(kids);
+          guard++;
+        }
+        next.forEach((el) => container.append(el));
+      }
+
+      function escapeHtml(text) {
+        return text.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+      }
+
+      // Renders chemical formulas with subscripts and superscripted charges:
+      // e.g. "Cr2O7^2-" -> Cr<sub>2</sub>O<sub>7</sub><sup>2−</sup>
+      function formatFormula(str) {
+        let out = '';
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (ch === '^') {
+            const match = str.slice(i + 1).match(/^\d*[+-]/);
+            if (match) {
+              out += '<sup>' + match[0].replace('-', '−') + '</sup>';
+              i += match[0].length;
+              continue;
+            }
+          }
+          if (/\d/.test(ch) && i > 0 && /[A-Za-z)]/.test(str[i - 1])) {
+            let j = i;
+            while (/\d/.test(str[j] || '')) j++;
+            out += '<sub>' + str.slice(i, j) + '</sub>';
+            i = j - 1;
+            continue;
+          }
+          out += ch;
+        }
+        return out;
+      }
+
+      /* ==================== Leaderboard (Top-Right Corner) ==================== */
+      function getLeaderboard() {
+        try {
+          return JSON.parse(localStorage.getItem(LB_KEY)) || {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveLeaderboard() {
+        if (!state.playerName) return;
+        try {
+          const data = getLeaderboard();
+          data[state.playerName] = Math.max(data[state.playerName] || 0, state.score || 0);
+          localStorage.setItem(LB_KEY, JSON.stringify(data));
+        } catch {
+          // Ignore storage quota errors in restricted modes
+        }
+      }
+
+      function renderLeaderboard() {
+        const data = getLeaderboard();
+        if (state.playerName) {
+          data[state.playerName] = Math.max(data[state.playerName] || 0, state.score || 0);
+        }
+        const top5 = Object.entries(data)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5);
+        const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+
+        $('#leaderboardList').innerHTML = top5.length
+          ? top5
+              .map(([name, pts], idx) => {
+                const isMe = name === state.playerName;
+                return `<li class="${isMe ? 'me' : ''}"><span>${medals[idx]} ${escapeHtml(name)}</span><b>${pts}</b></li>`;
+              })
+              .join('')
+          : '<li class="mut">No scores yet</li>';
+      }
+
+      /* ==================== HUD & Stage Controller ==================== */
+      function setCoach(html, tone = '') {
+        const el = $('#coachBox');
+        el.className = 'coach ' + tone;
+        el.innerHTML = html;
+      }
+
+      function addScore(delta) {
+        state.score = Math.max(0, state.score + delta);
+        $('#scoreVal').textContent = state.score;
+        saveLeaderboard();
+        renderLeaderboard();
+
+        const pop = document.createElement('span');
+        pop.className = 'score-pop ' + (delta > 0 ? 'up' : 'down');
+        pop.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta);
+        $('.score-box').append(pop);
+        setTimeout(() => pop.remove(), 900);
+      }
+
+      function setFuel(percent) {
+        $('#fuelBar').style.width = percent + '%';
+        $('#fuelText').textContent = percent + '% fuel';
+        const tankHeight = (70 * percent) / 100;
+        $('#fuelLevel').setAttribute('y', 140 - tankHeight);
+        $('#fuelLevel').setAttribute('height', tankHeight);
+        $('#lowFuelBadge').hidden = percent > 0;
+      }
+
+      function showEquation(showProduct) {
+        const rxn = state.rxn;
+        $('#equationBox').innerHTML =
+          formatFormula(rxn.r) +
+          ' <span class="arrow">→</span> ' +
+          (showProduct ? formatFormula(rxn.p) : '<span class="q-blank">?</span>');
+      }
+
+      function updateClueUI(stageNum) {
+        const section = $('#clueSection');
+        const body = $('#clueBody');
+        const toggle = $('#clueToggle');
+        const rxn = state.rxn;
+        const clueText = rxn ? ({ 1: rxn.c1, 2: rxn.c2, 3: rxn.c3 }[stageNum] || '') : '';
+
+        section.hidden = !clueText;
+        body.hidden = true;
+        body.textContent = clueText;
+        toggle.textContent = 'Show Clue';
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+
+      $('#clueToggle').onclick = () => {
+        AudioFX.click();
+        const body = $('#clueBody');
+        const toggle = $('#clueToggle');
+        const opening = body.hidden;
+        body.hidden = !opening;
+        toggle.textContent = opening ? 'Hide Clue' : 'Show Clue';
+        toggle.setAttribute('aria-expanded', String(opening));
+      };
+
+      function setStage(stageNum) {
+        state.stage = stageNum;
+        const card = $('#questionCard');
+        card.hidden = stageNum < 0;
+        $('#arena').classList.toggle('has-question', stageNum >= 0);
+
+        // Update top 4-step indicator
+        $$('.step-pill').forEach((pill) => {
+          const step = Number(pill.dataset.step);
+          pill.classList.toggle('current', step === stageNum);
+          pill.classList.toggle('done', stageNum > step);
+        });
+
+        $$('.stage-panel').forEach((p) => {
+          p.hidden = true;
+        });
+
+        if (stageNum === 1) $('#stage1').hidden = false;
+        if (stageNum === 2 || stageNum === 3) $('#stage2').hidden = false;
+        if (stageNum === 3) $('#stage3').hidden = false;
+        if (stageNum === 4) $('#stage4').hidden = false;
+
+        updateClueUI(stageNum);
+
+        const titles = {
+          0: 'Time is up!',
+          1: 'Stage 1 · Choose the Product Fuel Canister',
+          2: 'Stage 2 · Drag Each Chemical Jar into Oxidised or Reduced',
+          3: 'Stage 3 · Fire the Transferred Electrons',
+          4: 'Stage 4 · Fuel at 100% — Launch!'
+        };
+        $('#stageHeading').textContent = titles[stageNum] || '';
+
+        card.classList.remove('pop-in');
+        void card.offsetWidth;
+        card.classList.add('pop-in');
+      }
+
+      function startTimer(durationMs) {
+        stopTimer();
+        state.endAt = Date.now() + durationMs;
+        state.lastWarnSec = null;
+        state.timerRunning = true;
+        timerId = setInterval(tickTimer, 200);
+        tickTimer();
+      }
+
+      function tickTimer() {
+        const remaining = Math.max(0, state.endAt - Date.now());
+        const secs = Math.ceil(remaining / 1000);
+        $('#timeLeft').textContent = secs;
+        $('#timerBox').classList.toggle('low', secs <= 10);
+        if ((secs === 10 || (secs <= 5 && secs >= 1)) && state.lastWarnSec !== secs) {
+          state.lastWarnSec = secs;
+          AudioFX.tickWarn();
+        }
+        if (remaining <= 0) handleTimeout();
+      }
+
+      function showOverlay(html, onContinue) {
+        const ov = $('#overlay');
+        ov.innerHTML = `<div class="sheet">${html}</div>`;
+        ov.hidden = false;
+        const goBtn = $('#goBtn');
+        goBtn.focus();
+        goBtn.onclick = () => {
+          AudioFX.click();
+          ov.hidden = true;
+          onContinue();
+        };
+      }
+
+      /* ==================== Scene & Animations ==================== */
+      function applyPlanet() {
+        const p = PLANETS[state.level];
+        const planetEl = $('#planet');
+        planetEl.style.setProperty('--p1', p.p1);
+        planetEl.style.setProperty('--p2', p.p2);
+        planetEl.classList.toggle('has-ring', p.ring);
+        $('#planetMoon').hidden = !p.moon;
+        $('#planetName').textContent = p.name;
+      }
+
+      function landRocket(onTouchdown) {
+        const wrap = $('#rocketWrap');
+        wrap.className = '';
+        void wrap.offsetWidth;
+        wrap.className = 'land';
+        AudioFX.launch(1.3);
+        later(() => {
+          wrap.className = '';
+          AudioFX.touchdown();
+          onTouchdown();
+        }, 2050);
+      }
+
+      function playAlienAbduction() {
+        const ufo = $('#ufo');
+        const sci = $('#scientist');
+        state.busy = true;
+        ufo.hidden = false;
+        ufo.classList.remove('active');
+        sci.classList.remove('abducted');
+        void ufo.offsetWidth;
+        ufo.classList.add('active');
+        sci.classList.add('abducted');
+        AudioFX.ufo();
+
+        later(() => {
+          ufo.hidden = true;
+          sci.classList.remove('abducted');
+          state.busy = false;
+        }, 2200);
+      }
+
+      function playReactionBlast(zoneEl) {
+        AudioFX.blast();
+        const rect = zoneEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+
+        const ring = document.createElement('div');
+        ring.className = 'blast-ring';
+        ring.style.left = cx + 'px';
+        ring.style.top = cy + 'px';
+
+        const boom = document.createElement('div');
+        boom.className = 'blast';
+        boom.textContent = '💥';
+        boom.style.left = cx + 'px';
+        boom.style.top = cy + 'px';
+
+        document.body.append(ring, boom);
+        $('#scene').classList.add('shake');
+        $('#questionCard').classList.add('shake');
+
+        setTimeout(() => {
+          ring.remove();
+          boom.remove();
+          $('#scene').classList.remove('shake');
+          $('#questionCard').classList.remove('shake');
+        }, 750);
+      }
+
+      /* ==================== Mission Flow ==================== */
+      function loadMission() {
+        clearAllTimers();
+        const idx = state.level * 5 + state.mission;
+        const rxn = (state.rxn = REACTIONS[idx]);
+
+        state.mode = 'play';
+        state.selectedJar = null;
+        state.busy = false;
+        state.taggedCount = 0;
+
+        $('#levelBadge').textContent = `Level ${state.level + 1}`;
+        $('#missionSubtitle').textContent = `Mission ${state.mission + 1} of 5 · ${LEVEL_NAMES[state.level]}`;
+        showEquation(false);
+
+        // Stage 1: Shuffled Fuel Canisters
+        const cansBox = $('#canisters');
+        cansBox.innerHTML = '';
+        shuffle([rxn.p, ...rxn.wrong]).forEach((prod, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'canister formula';
+          btn.style.setProperty('--can-color', CANISTER_COLORS[i]);
+          btn.innerHTML = `<span class="can-label">${formatFormula(prod)}</span>`;
+          btn.onclick = () => pickProduct(btn, prod);
+          cansBox.append(btn);
+        });
+
+        // Stage 2: Shuffled Chemical Jars
+        const bank = $('#jarBank');
+        bank.innerHTML = '';
+        shuffle([
+          ['ox', rxn.ox, '#ff6b9d'],
+          ['rd', rxn.rd, '#4cc9f0']
+        ]).forEach(([role, species, color]) => {
+          const jar = document.createElement('button');
+          jar.type = 'button';
+          jar.className = 'chem-jar formula';
+          jar.dataset.role = role;
+          jar.style.setProperty('--jar-color', color);
+          jar.innerHTML = formatFormula(species);
+          jar.onclick = () => {
+            if (!state.justDragged) toggleJarSelection(jar);
+          };
+          jar.onpointerdown = (ev) => startJarDrag(ev, jar);
+          bank.append(jar);
+        });
+
+        $$('.zone-body').forEach((zb) => {
+          zb.innerHTML = '';
+        });
+        $$('.drop-zone').forEach((z) => {
+          z.classList.remove('hot', 'filled', 'electrons-done');
+        });
+        $('.zones-grid').append(
+          $('.drop-zone[data-role="ox"]'),
+          $('.drop-zone[data-role="rd"]')
+        );
+
+        $('#fireBtn').disabled = false;
+        $('#launchBtn').disabled = false;
+        $('#ufo').hidden = true;
+        $('#electronCounter').textContent = `${rxn.e} electron${rxn.e > 1 ? 's' : ''} ready to transfer`;
+
+        applyPlanet();
+        setFuel(0);
+        setStage(-1);
+
+        landRocket(() => {
+          setStage(1);
+          setCoach('Stage 1: Pick the fuel canister with the balanced product of the reaction.');
+          startTimer(60000);
+        });
+      }
+
+      function pickProduct(btn, product) {
+        if (state.mode !== 'play' || state.stage !== 1 || state.busy) return;
+        if (product === state.rxn.p) {
+          btn.classList.add('good');
+          AudioFX.correct();
+          addScore(50);
+          setFuel(33);
+          showEquation(true);
+          setStage(2);
+          setCoach(
+            'Product confirmed (+50, fuel 33%)! Stage 2: Drag each chemical jar into Oxidised or Reduced (or tap jar then zone).',
+            'good'
+          );
+        } else {
+          btn.classList.add('bad');
+          btn.disabled = true;
+          addScore(-10);
+          playAlienAbduction();
+          shuffleChildren($('#canisters'));
+          setCoach(
+            '👽 An alien snatched the scientist and scrambled the canisters! Check atom & charge balance, then pick again (−10).',
+            'bad'
+          );
+        }
+      }
+
+      function toggleJarSelection(jar) {
+        if (state.mode !== 'play' || state.stage !== 2 || jar.classList.contains('placed')) return;
+        AudioFX.click();
+        const alreadySelected = state.selectedJar === jar;
+        $$('.chem-jar').forEach((j) => j.classList.remove('selected'));
+        state.selectedJar = alreadySelected ? null : jar;
+        if (!alreadySelected) jar.classList.add('selected');
+      }
+
+      function placeJarInZone(jar, zoneEl) {
+        if (state.mode !== 'play' || state.stage !== 2) return;
+        const role = jar.dataset.role;
+        const rxn = state.rxn;
+        const ch = role === 'ox' ? rxn.oxCh : rxn.rdCh;
+        const changeText = `${ch[0]}: ${ch[1]} → ${ch[2]}`;
+
+        jar.classList.remove('selected');
+        state.selectedJar = null;
+
+        if (zoneEl.dataset.role === role) {
+          zoneEl.querySelector('.zone-body').append(jar);
+          jar.classList.add('placed', 'pouring');
+          jar.disabled = true;
+
+          zoneEl.classList.add('filled');
+          zoneEl.style.setProperty('--zone-liquid', jar.style.getPropertyValue('--jar-color'));
+
+          AudioFX.pour();
+          AudioFX.correct();
+          addScore(25);
+          state.taggedCount++;
+
+          const species = formatFormula(role === 'ox' ? rxn.ox : rxn.rd);
+          let msg =
+            `<b>${species}</b> (${changeText}): oxidation number ` +
+            (role === 'ox'
+              ? 'rises, so it loses electrons and is <b>oxidised</b> (reducing agent).'
+              : 'falls, so it gains electrons and is <b>reduced</b> (oxidising agent).');
+
+          if (state.taggedCount === 2) {
+            setFuel(66);
+            setStage(3);
+            msg += `<br>Both jars poured (fuel 66%)! Stage 3: Press <b>Fire Electrons</b> to transfer ${rxn.e} e⁻.`;
+          }
+          setCoach(msg, 'good');
+        } else {
+          jar.classList.remove('shake');
+          void jar.offsetWidth;
+          jar.classList.add('shake');
+          playReactionBlast(zoneEl);
+          addScore(-5);
+          shuffleChildren($('#jarBank'));
+          shuffleChildren($('.zones-grid'));
+          setCoach(
+            `💥 Reaction blast! Options shuffled (−5). (${changeText}): the oxidation number ` +
+              (role === 'ox'
+                ? 'rises, so electrons are lost — pour it into <b>Oxidised</b>.'
+                : 'falls, so electrons are gained — pour it into <b>Reduced</b>.'),
+            'bad'
+          );
+        }
+      }
+
+      function startJarDrag(ev, jar) {
+        if (state.mode !== 'play' || state.stage !== 2 || jar.classList.contains('placed')) return;
+        const x0 = ev.clientX;
+        const y0 = ev.clientY;
+        let ghost = null;
+
+        const zoneAt = (x, y) => document.elementFromPoint(x, y)?.closest('.drop-zone');
+
+        const onMove = (moveEv) => {
+          if (!ghost && Math.hypot(moveEv.clientX - x0, moveEv.clientY - y0) > 8) {
+            ghost = jar.cloneNode(true);
+            ghost.className = 'chem-jar formula dragging';
+            document.body.append(ghost);
+            jar.style.opacity = '0.28';
+          }
+          if (ghost) {
+            ghost.style.left = moveEv.clientX + 'px';
+            ghost.style.top = moveEv.clientY + 'px';
+            const hovered = zoneAt(moveEv.clientX, moveEv.clientY);
+            $$('.drop-zone').forEach((z) => z.classList.toggle('hot', z === hovered));
+          }
+        };
+
+        const onEnd = (endEv) => {
+          removeEventListener('pointermove', onMove);
+          removeEventListener('pointerup', onEnd);
+          removeEventListener('pointercancel', onEnd);
+          if (ghost) {
+            const dropTarget = endEv.type === 'pointerup' ? zoneAt(endEv.clientX, endEv.clientY) : null;
+            ghost.remove();
+            jar.style.opacity = '';
+            $$('.drop-zone').forEach((z) => z.classList.remove('hot'));
+            state.justDragged = true;
+            setTimeout(() => {
+              state.justDragged = false;
+            }, 60);
+            if (dropTarget) placeJarInZone(jar, dropTarget);
+          }
+        };
+
+        addEventListener('pointermove', onMove);
+        addEventListener('pointerup', onEnd);
+        addEventListener('pointercancel', onEnd);
+      }
+
+      $$('.drop-zone').forEach((zone) => {
+        zone.addEventListener('click', () => {
+          if (state.selectedJar) placeJarInZone(state.selectedJar, zone);
+        });
+        zone.addEventListener('keydown', (e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && state.selectedJar) {
+            e.preventDefault();
+            placeJarInZone(state.selectedJar, zone);
+          }
+        });
+      });
+
+      // Stage 3: Fire Exact Number of Electrons (1 second flight each)
+      $('#fireBtn').onclick = () => {
+        if (state.stage !== 3 || state.busy || state.mode !== 'play') return;
+        state.busy = true;
+        $('#fireBtn').disabled = true;
+        addScore(50);
+
+        const total = state.rxn.e;
+        const oxRect = $('.drop-zone[data-role="ox"]').getBoundingClientRect();
+        const rdRect = $('.drop-zone[data-role="rd"]').getBoundingClientRect();
+        const counterEl = $('#electronCounter');
+        let arrived = 0;
+
+        counterEl.textContent = `Electrons transferred: 0 of ${total}`;
+        setCoach(`Firing ${total} electron${total > 1 ? 's' : ''} from the Oxidised zone to the Reduced zone...`);
+
+        for (let i = 0; i < total; i++) {
+          later(() => {
+            const electron = document.createElement('div');
+            const spread = (i - (total - 1) / 2) * 9;
+            electron.className = 'electron';
+            electron.textContent = 'e⁻';
+            electron.style.left = oxRect.left + oxRect.width / 2 + spread + 'px';
+            electron.style.top = oxRect.top + oxRect.height / 2 + 'px';
+            document.body.append(electron);
+            void electron.offsetWidth;
+
+            electron.style.left = rdRect.left + rdRect.width / 2 + spread + 'px';
+            electron.style.top = rdRect.top + rdRect.height / 2 + 'px';
+
+            later(() => {
+              electron.remove();
+              arrived++;
+              AudioFX.electron();
+              counterEl.textContent = `Electrons transferred: ${arrived} of ${total}`;
+              if (arrived === total) {
+                $('.drop-zone[data-role="rd"]').classList.add('electrons-done');
+                setFuel(100);
+                setStage(4);
+                state.busy = false;
+                AudioFX.correct();
+                setCoach(`All ${total} electrons transferred! Fuel tank at 100%. Press Launch!`, 'good');
+              }
+            }, 1000);
+          }, i * 160);
+        }
+      };
+
+      // Stage 4: Launch stops timer, scrolls to top, launches rocket, then explains the reaction
+      $('#launchBtn').onclick = () => {
+        if (state.stage !== 4 || state.mode !== 'play') return;
+        clearAllTimers();
+        state.mode = 'launching';
+        state.launched++;
+        $('#launchBtn').disabled = true;
+        setStage(-1);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        $('#rocketWrap').className = 'fly';
+        AudioFX.launch(1.6);
+        later(() => showRoundExplanation(false), 1600);
+      };
+
+      function handleTimeout() {
+        clearAllTimers();
+        state.mode = 'timeout';
+        state.timedOut++;
+        state.missed.push(state.rxn);
+        setStage(0);
+        showEquation(true);
+        $('#lowFuelBadge').hidden = true;
+
+        const rxn = state.rxn;
+        setCoach(
+          `⏱ Time is up! <b>${formatFormula(rxn.ox)}</b> was oxidised and <b>${formatFormula(rxn.rd)}</b> was reduced. Emergency liftoff...`,
+          'bad'
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        later(() => {
+          $('#rocketWrap').className = 'fly';
+          AudioFX.launch(1.4);
+        }, 800);
+        later(() => showRoundExplanation(true), 2200);
+      }
+
+      function showRoundExplanation(timedOut) {
+        state.mode = 'idle';
+        const rxn = state.rxn;
+        const missionNum = state.level * 5 + state.mission + 1;
+        const isLastOfLevel = state.mission === 4;
+        const isLastOverall = state.level === 2 && state.mission === 4;
+        const nextLabel = isLastOverall
+          ? 'See Final Results →'
+          : isLastOfLevel
+          ? `Continue to Level ${state.level + 2} →`
+          : `Next: Mission ${missionNum + 1} →`;
+
+        const title = timedOut
+          ? `⏱ Mission ${missionNum} Review`
+          : `✅ Mission ${missionNum} Complete — Reaction Explained`;
+
+        showOverlay(
+          `<h1>${title}</h1>
+           <div class="learn-eq formula">${formatFormula(rxn.r)} <span class="arrow">→</span> ${formatFormula(rxn.p)}</div>
+           <div class="learn-grid">
+             <div class="learn-card">
+               <span>Oxidised (Loses e⁻)</span>
+               <b class="formula">${formatFormula(rxn.ox)}</b><br />
+               <small>${rxn.oxCh[0]}: ${rxn.oxCh[1]} → ${rxn.oxCh[2]}</small>
+             </div>
+             <div class="learn-card">
+               <span>Reduced (Gains e⁻)</span>
+               <b class="formula">${formatFormula(rxn.rd)}</b><br />
+               <small>${rxn.rdCh[0]}: ${rxn.rdCh[1]} → ${rxn.rdCh[2]}</small>
+             </div>
+             <div class="learn-card">
+               <span>Electrons Transferred</span>
+               <b>${rxn.e} e⁻</b><br />
+               <small>${formatFormula(rxn.ox)} → ${formatFormula(rxn.rd)}</small>
+             </div>
+           </div>
+           <p class="learn-note">${rxn.explain}</p>
+           <button class="big-btn btn-fire" id="goBtn" type="button">${nextLabel}</button>`,
+          advanceMission
+        );
+      }
+
+      function advanceMission() {
+        state.mission++;
+        if (state.mission === 5) {
+          state.mission = 0;
+          state.level++;
+          if (state.level === 3) return showVictory();
+          return showLevelTransition();
+        }
+        loadMission();
+      }
+
+      function showLevelTransition() {
+        state.mode = 'idle';
+        AudioFX.victory();
+        const nextPlanet = PLANETS[state.level];
+        showOverlay(
+          `<h1>Level ${state.level} Cleared!</h1>
+           <p>Score so far: <b>${state.score}</b>. Your rocket is entering orbit above <b>${nextPlanet.name}</b> — ${LEVEL_NAMES[state.level]}.</p>
+           <p class="mut">The 60-second timer begins as soon as you touch down.</p>
+           <button class="big-btn btn-fire" id="goBtn" type="button">Land on Level ${state.level + 1}</button>`,
+          loadMission
+        );
+      }
+
+      function showVictory() {
+        state.mode = 'idle';
+        AudioFX.victory();
+        const missedHtml = state.missed.length
+          ? `<p>Reactions to review:</p><ul class="formula">${state.missed
+              .map((r) => `<li>${formatFormula(r.r)} → ${formatFormula(r.p)}</li>`)
+              .join('')}</ul>`
+          : '<p>Zero timeouts — a flawless redox flight!</p>';
+
+        showOverlay(
+          `<h1>🏆 All 15 Missions Complete!</h1>
+           <p>Final score: <b>${state.score}</b> / 2250 · Rockets launched: <b>${state.launched}</b> / 15 · Timeouts: <b>${state.timedOut}</b>.</p>
+           ${missedHtml}
+           <button class="big-btn btn-fire" id="goBtn" type="button">Play Again</button>`,
+          startCampaign
+        );
+      }
+
+      function startCampaign() {
+        clearAllTimers();
+        state = {
+          level: 0,
+          mission: 0,
+          score: 0,
+          launched: 0,
+          timedOut: 0,
+          missed: [],
+          mode: 'idle'
+        };
+        $('#scoreVal').textContent = '0';
+        $('#levelBadge').textContent = 'Level 1';
+        $('#missionSubtitle').textContent = '';
+        $('#equationBox').textContent = 'Redox Rocket';
+        setFuel(0);
+        setStage(-1);
+
+        let savedName = '';
+        try {
+          savedName = localStorage.getItem(NAME_KEY) || '';
+        } catch {
+          savedName = '';
+        }
+
+        showOverlay(
+          `<h1>🚀 Redox Rocket: Launch</h1>
+           <p>Fuel and launch your rocket across 3 planets (15 redox reactions, 60 seconds each):</p>
+           <ol>
+             <li><b>Choose the Fuel Canister (+50):</b> Pick the balanced product. A wrong choice lets an alien abduct your scientist (−10).</li>
+             <li><b>Pour Chemical Jars (+25 each):</b> Drag each species into <b>Oxidised</b> or <b>Reduced</b>. A wrong zone causes a reaction blast (−5).</li>
+             <li><b>Fire Electrons (+50):</b> Watch the exact number of electrons travel from oxidised to reduced (fuel reaches 100%).</li>
+             <li><b>Launch:</b> Blast off to the next planet!</li>
+           </ol>
+           <p><input id="playerNameInput" class="name-input" maxlength="14" placeholder="Enter your name for the leaderboard" value="${escapeHtml(savedName)}" /></p>
+           <button class="big-btn btn-fire" id="goBtn" type="button">Start Mission 1</button>`,
+          () => {
+            const raw = $('#playerNameInput').value.trim();
+            state.playerName = (raw || 'Scientist').slice(0, 14);
+            try {
+              localStorage.setItem(NAME_KEY, state.playerName);
+            } catch {
+              // Ignore storage errors
+            }
+            renderLeaderboard();
+            loadMission();
+          }
+        );
+
+        $('#playerNameInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') $('#goBtn').click();
+        });
+      }
+
+      /* ==================== Header Buttons ==================== */
+      $('#btnSound').onclick = () => {
+        const on = AudioFX.toggle();
+        $('#btnSound').textContent = on ? '🔊' : '🔇';
+        $('#btnSound').setAttribute('aria-pressed', String(on));
+        if (on) AudioFX.click();
+      };
+
+      $('#btnHelp').onclick = () => {
+        AudioFX.click();
+        const wasRunning = state.mode === 'play' && state.timerRunning;
+        const savedRem = wasRunning ? Math.max(0, state.endAt - Date.now()) : 0;
+        if (wasRunning) stopTimer();
+
+        showOverlay(
+          `<h1>Redox Quick Reference</h1>
+           <ul>
+             <li><b>Oxidised species:</b> loses electrons, oxidation number rises (acts as the <b>reducing agent</b>).</li>
+             <li><b>Reduced species:</b> gains electrons, oxidation number falls (acts as the <b>oxidising agent</b>).</li>
+             <li><b>Rules:</b> free elements = 0; monatomic ion = its charge; O is usually −2, H is usually +1; sum equals overall charge.</li>
+             <li><b>Electron Flow:</b> electrons always travel from the oxidised species to the reduced species.</li>
+           </ul>
+           <button class="big-btn btn-cyan" id="goBtn" type="button">Back to Mission</button>`,
+          () => {
+            if (wasRunning && state.mode === 'play') startTimer(savedRem);
+          }
+        );
+      };
+
+      $('#btnRestart').onclick = () => {
+        const wasRunning = state.mode === 'play' && state.timerRunning;
+        const savedRem = wasRunning ? Math.max(0, state.endAt - Date.now()) : 0;
+        if (wasRunning) stopTimer();
+
+        if (confirm('Restart from Level 1?')) {
+          startCampaign();
+        } else if (wasRunning && state.mode === 'play') {
+          startTimer(savedRem);
+        }
+      };
+
+      setStage(-1);
+      renderLeaderboard();
+
+      /* ==================== Front Page: Interactive 3D Rocket ==================== */
+      (() => {
+        const dash = $('#dash');
+        const canvas = $('#dashCanvas');
+        const ctx = canvas.getContext('2d');
+        const logo = $('#dashLogo');
+        let W = 0;
+        let H = 0;
+
+        const resizeCanvas = () => {
+          const dpr = window.devicePixelRatio || 1;
+          W = canvas.clientWidth;
+          H = canvas.clientHeight;
+          canvas.width = W * dpr;
+          canvas.height = H * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+        const cos = Math.cos;
+        const sin = Math.sin;
+
+        // Rocket hull profile [y, radius]
+        const PROFILE = [
+          [3, 0], [2.85, 0.1], [2.65, 0.19], [2.4, 0.26], [2.1, 0.3], [1.8, 0.32],
+          [1.75, 0.32], [1.7, 0.3], [0.95, 0.3], [0.9, 0.3], [0.45, 0.3], [0.4, 0.3],
+          [-0.6, 0.3], [-0.65, 0.3], [-1.6, 0.3], [-1.65, 0.3], [-2.1, 0.3], [-2.3, 0.3]
+        ];
+        const W1 = '#f2f4fa';
+        const G1 = '#8d97b3';
+        const K1 = '#1a1d26';
+        const COLORS = [W1, W1, W1, W1, W1, G1, G1, '#e9ecf4', G1, K1, G1, '#eef0f6', G1, '#eef0f6', G1, '#eef0f6', K1];
+        const FACES = [];
+
+        function addLathe(ox, oz, profile, colors, segs) {
+          for (let i = 0; i < profile.length - 1; i++) {
+            const a = profile[i];
+            const b = profile[i + 1];
+            const dy = b[0] - a[0];
+            const dr = b[1] - a[1];
+            const nr = -dy;
+            const len = Math.hypot(nr, dr) || 1;
+            for (let k = 0; k < segs; k++) {
+              const t0 = (k / segs) * Math.PI * 2;
+              const t1 = ((k + 1) / segs) * Math.PI * 2;
+              const tm = (t0 + t1) / 2;
+              FACES.push({
+                p: [
+                  [ox + a[1] * cos(t0), a[0], oz + a[1] * sin(t0)],
+                  [ox + a[1] * cos(t1), a[0], oz + a[1] * sin(t1)],
+                  [ox + b[1] * cos(t1), b[0], oz + b[1] * sin(t1)],
+                  [ox + b[1] * cos(t0), b[0], oz + b[1] * sin(t0)]
+                ],
+                n: [(nr / len) * cos(tm), dr / len, (nr / len) * sin(tm)],
+                c: colors[i]
+              });
+            }
+          }
+        }
+
+        addLathe(0, 0, PROFILE, COLORS.map(hexToRgb), 40);
+        [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]].forEach(([ox, oz]) =>
+          addLathe(ox, oz, [[-2.3, 0.07], [-2.65, 0.13]], [hexToRgb('#5b6275')], 10)
+        );
+
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          const pt = (r, y) => [cos(a) * r, y, sin(a) * r];
+          FACES.push({ p: [pt(0.3, 0.8), pt(0.52, 0.8), pt(0.52, 0.5), pt(0.3, 0.5)], n: [-sin(a), 0, cos(a)], c: hexToRgb('#3a4054'), twoSided: true });
+
+          const b = a + Math.PI / 4;
+          const pl = (r, y) => [cos(b) * r, y, sin(b) * r];
+          FACES.push({ p: [pl(0.3, -1.5), pl(0.75, -2.45), pl(0.62, -2.45), pl(0.3, -2.0)], n: [-sin(b), 0, cos(b)], c: hexToRgb('#2b3144'), twoSided: true });
+        }
+
+        const LIGHT_DIR = [-0.45, 0.6, 0.66];
+        const EXHAUST_FORMULAS = ['H2', 'O2', 'H2O', 'CO2', 'N2', 'Al2O3', 'NH4ClO4', 'N2O4', 'N2H4', 'C12H26', 'HCl', 'CO', 'Fe2O3', 'Al']
+          .map((s) => s.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]));
+
+        let yaw = 0;
+        let pitch = 0.2;
+        let spinVel = 0.5;
+        let dragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        let lastTime = 0;
+        let launching = false;
+        let launchTime = 0;
+        let rocketY = 0;
+        let velY = 0;
+        let throttle = 0.25;
+        let finished = false;
+        let spawnAcc = 0;
+        let particles = [];
+        let rafId = 0;
+        let prevNow = performance.now();
+
+        const rotatePt = (x, y, z) => {
+          const cy = cos(yaw), sy = sin(yaw);
+          const x1 = x * cy + z * sy;
+          const z1 = -x * sy + z * cy;
+          const cp = cos(pitch), sp = sin(pitch);
+          return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
+        };
+
+        function drawFrame(now) {
+          const dt = Math.min(0.05, (now - prevNow) / 1000);
+          prevNow = now;
+
+          if (!dragging) {
+            spinVel += (0.5 - spinVel) * Math.min(1, dt * 1.5);
+            yaw += spinVel * dt;
+          }
+
+          if (launching) {
+            launchTime += dt;
+            throttle = Math.min(1, 0.25 + launchTime / 0.8);
+            pitch += (0.1 - pitch) * Math.min(1, dt * 2);
+            if (launchTime > 1) {
+              velY += 4 * dt;
+              rocketY += velY * dt;
+            }
+            if (launchTime > 3.1 && !finished) {
+              finished = true;
+              dash.classList.add('out');
+              setTimeout(() => {
+                dash.hidden = true;
+                cancelAnimationFrame(rafId);
+                window.removeEventListener('resize', resizeCanvas);
+                startCampaign();
+              }, 620);
+            }
+          }
+
+          const scale = Math.min(W * 0.8, H * 0.62) / 5.7;
+          const cx = W / 2;
+          const cy = H * 0.5 + 0.17 * scale;
+          const shakeAmp = launching && launchTime < 1.6 ? throttle * 3 : 0;
+          const project = (x, y, z) => {
+            const f = 1 / (1 - z * 0.08);
+            return [cx + x * scale * f, cy - y * scale * f];
+          };
+
+          ctx.clearRect(0, 0, W, H);
+          ctx.save();
+          ctx.translate((Math.random() - 0.5) * shakeAmp, (Math.random() - 0.5) * shakeAmp);
+
+          const nozzle = rotatePt(0, -2.65 + rocketY, 0);
+          const nozzlePx = project(...nozzle);
+          const downVec = rotatePt(0, -1, 0);
+          const downLen = Math.hypot(downVec[0], downVec[1]) || 1;
+          const dx = downVec[0] / downLen;
+          const dy = -downVec[1] / downLen;
+
+          const glow = ctx.createRadialGradient(nozzlePx[0], nozzlePx[1], 0, nozzlePx[0], nozzlePx[1], scale * (0.5 + throttle));
+          glow.addColorStop(0, `rgba(255,200,90,${0.35 + 0.4 * throttle})`);
+          glow.addColorStop(1, 'rgba(255,138,61,0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(nozzlePx[0], nozzlePx[1], scale * (0.5 + throttle), 0, Math.PI * 2);
+          ctx.fill();
+
+          const queue = [];
+          for (const face of FACES) {
+            let n = rotatePt(...face.n);
+            if (!face.twoSided && n[2] <= 0) continue;
+            if (n[2] < 0) n = n.map((v) => -v);
+            const pts = face.p.map((v) => rotatePt(v[0], v[1] + rocketY, v[2]));
+            const lit = 0.28 + 0.8 * Math.max(0, n[0] * LIGHT_DIR[0] + n[1] * LIGHT_DIR[1] + n[2] * LIGHT_DIR[2]);
+            const depth = pts.reduce((acc, v) => acc + v[2], 0) / pts.length;
+            const rgb = face.c.map((c) => Math.min(255, (c * lit) | 0)).join(',');
+            queue.push([depth, pts, `rgb(${rgb})`]);
+          }
+          queue.sort((a, b) => a[0] - b[0]);
+
+          for (const [, pts, color] of queue) {
+            ctx.beginPath();
+            pts.forEach((v, idx) => {
+              const p = project(...v);
+              if (idx === 0) ctx.moveTo(p[0], p[1]);
+              else ctx.lineTo(p[0], p[1]);
+            });
+            ctx.closePath();
+            ctx.fillStyle = ctx.strokeStyle = color;
+            ctx.lineWidth = 0.7;
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          spawnAcc += dt * (6 + throttle * 38);
+          while (spawnAcc >= 1 && particles.length < 160) {
+            spawnAcc--;
+            const speed = scale * (1.6 + throttle * 2.4);
+            const spread = (Math.random() - 0.5) * 0.5;
+            particles.push({
+              x: nozzlePx[0] + (Math.random() - 0.5) * 8,
+              y: nozzlePx[1],
+              vx: (dx - dy * spread) * speed,
+              vy: (dy + dx * spread) * speed,
+              age: 0,
+              life: 1.1 + Math.random() * 0.8,
+              label: EXHAUST_FORMULAS[Math.floor(Math.random() * EXHAUST_FORMULAS.length)],
+              size: 13 + Math.random() * 8
+            });
+          }
+          spawnAcc = Math.min(spawnAcc, 1);
+
+          ctx.textAlign = 'center';
+          particles = particles.filter((p) => (p.age += dt) < p.life);
+          for (const p of particles) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 1 - dt * 0.6;
+            p.vy *= 1 - dt * 0.6;
+            const u = p.age / p.life;
+            ctx.font = `700 ${p.size * (1 + u * 0.5)}px Cambria,Georgia,serif`;
+            ctx.fillStyle = `hsla(${55 - 50 * u},100%,${72 - 22 * u}%,${1 - u})`;
+            ctx.fillText(p.label, p.x, p.y);
+          }
+
+          ctx.restore();
+          logo.style.translate = `${-Math.sin(yaw) * 14}px 0`;
+          rafId = requestAnimationFrame(drawFrame);
+        }
+
+        canvas.onpointerdown = (e) => {
+          if (launching) return;
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          lastTime = e.timeStamp;
+          canvas.setPointerCapture(e.pointerId);
+        };
+
+        canvas.onpointermove = (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          const dtSec = Math.max(8, e.timeStamp - lastTime) / 1000;
+          lastX = e.clientX;
+          lastTime = e.timeStamp;
+          yaw += dx * 0.012;
+          pitch = Math.max(-1.1, Math.min(1.1, pitch + (e.clientY - lastY) * 0.008));
+          lastY = e.clientY;
+          spinVel = Math.max(-6, Math.min(6, (dx * 0.012) / dtSec));
+        };
+
+        canvas.onpointerup = canvas.onpointercancel = () => {
+          dragging = false;
+        };
+
+        $('#dashLaunchBtn').onclick = () => {
+          if (launching) return;
+          AudioFX.unlock();
+          AudioFX.launch(2.8);
+          launching = true;
+          $('#dashLaunchBtn').disabled = true;
+          $('#exhaustHint').textContent = 'Ignition. Liftoff!';
+        };
+
+        rafId = requestAnimationFrame(drawFrame);
+      })();
+    })();
+  </script>
+</body>
+</html>
